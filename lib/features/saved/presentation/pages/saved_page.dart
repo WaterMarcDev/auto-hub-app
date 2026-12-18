@@ -57,10 +57,22 @@ class _SavedPageState extends State<SavedPage> {
     try {
       final datasource = getIt<BrowseRemoteDatasource>();
       await datasource.removeSavedPart(id);
-      setState(() {
-        _savedParts.removeWhere((p) => p.id == id);
-      });
-    } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _savedParts.removeWhere((p) => p.id == id);
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Failed to remove saved part. Please try again.'),
+            ),
+          );
+      }
+    }
   }
 
   @override

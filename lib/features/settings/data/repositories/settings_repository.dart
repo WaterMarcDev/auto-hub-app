@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:auto_hub_app/features/settings/data/datasources/settings_remote_datasource.dart';
 import 'package:auto_hub_app/features/settings/domain/models/app_settings.dart';
 import 'package:auto_hub_app/injection.dart';
+import 'package:auto_hub_app/main.dart';
 import 'package:injectable/injectable.dart';
 
 @lazySingleton
@@ -26,90 +27,87 @@ class SettingsRepository {
     _settingsController.add(_settings);
   }
 
+  Future<void> _persistSetting(
+    AppSettings Function(AppSettings current) updater,
+    Map<String, dynamic> payload,
+  ) async {
+    final previous = _settings;
+    _updateSettings(updater(previous));
+    try {
+      await _datasource.updateSettings(payload);
+    } catch (e) {
+      _updateSettings(previous);
+      logger.w('Failed to update settings ($payload): $e');
+    }
+  }
+
   Future<void> fetchSettings() async {
     try {
       final remote = await _datasource.getSettings();
       _updateSettings(remote);
-    } catch (_) {}
+    } catch (e) {
+      logger.w('Failed to fetch settings: $e');
+    }
   }
 
-  Future<void> updatePushNotifications(bool value) async {
-    _updateSettings(_settings.copyWith(pushNotifications: value));
-    try {
-      await _datasource.updateSettings({'pushNotifications': value});
-    } catch (_) {}
-  }
+  Future<void> updatePushNotifications(bool value) => _persistSetting(
+        (s) => s.copyWith(pushNotifications: value),
+        {'pushNotifications': value},
+      );
 
-  Future<void> updateEmailNotifications(bool value) async {
-    _updateSettings(_settings.copyWith(emailNotifications: value));
-    try {
-      await _datasource.updateSettings({'emailNotifications': value});
-    } catch (_) {}
-  }
+  Future<void> updateEmailNotifications(bool value) => _persistSetting(
+        (s) => s.copyWith(emailNotifications: value),
+        {'emailNotifications': value},
+      );
 
-  Future<void> updatePriceDropAlerts(bool value) async {
-    _updateSettings(_settings.copyWith(priceDropAlerts: value));
-    try {
-      await _datasource.updateSettings({'priceDropAlerts': value});
-    } catch (_) {}
-  }
+  Future<void> updatePriceDropAlerts(bool value) => _persistSetting(
+        (s) => s.copyWith(priceDropAlerts: value),
+        {'priceDropAlerts': value},
+      );
 
-  Future<void> updateOrderUpdates(bool value) async {
-    _updateSettings(_settings.copyWith(orderUpdates: value));
-    try {
-      await _datasource.updateSettings({'orderUpdates': value});
-    } catch (_) {}
-  }
+  Future<void> updateOrderUpdates(bool value) => _persistSetting(
+        (s) => s.copyWith(orderUpdates: value),
+        {'orderUpdates': value},
+      );
 
-  Future<void> updateChatMessages(bool value) async {
-    _updateSettings(_settings.copyWith(chatMessages: value));
-    try {
-      await _datasource.updateSettings({'chatMessages': value});
-    } catch (_) {}
-  }
+  Future<void> updateChatMessages(bool value) => _persistSetting(
+        (s) => s.copyWith(chatMessages: value),
+        {'chatMessages': value},
+      );
 
-  Future<void> updateNotificationSounds(bool value) async {
-    _updateSettings(_settings.copyWith(notificationSounds: value));
-    try {
-      await _datasource.updateSettings({'notificationSounds': value});
-    } catch (_) {}
-  }
+  Future<void> updateNotificationSounds(bool value) => _persistSetting(
+        (s) => s.copyWith(notificationSounds: value),
+        {'notificationSounds': value},
+      );
 
-  Future<void> updateVibration(bool value) async {
-    _updateSettings(_settings.copyWith(vibration: value));
-    try {
-      await _datasource.updateSettings({'vibration': value});
-    } catch (_) {}
-  }
+  Future<void> updateVibration(bool value) => _persistSetting(
+        (s) => s.copyWith(vibration: value),
+        {'vibration': value},
+      );
 
-  Future<void> updateDarkMode(bool value) async {
-    _updateSettings(_settings.copyWith(darkMode: value));
-    try {
-      await _datasource.updateSettings({'darkMode': value});
-    } catch (_) {}
-  }
+  Future<void> updateDarkMode(bool value) => _persistSetting(
+        (s) => s.copyWith(darkMode: value),
+        {'darkMode': value},
+      );
 
-  Future<void> updateAutoDistanceUnit(bool value) async {
-    _updateSettings(_settings.copyWith(autoDistanceUnit: value));
-    try {
-      await _datasource.updateSettings({'autoDistanceUnit': value});
-    } catch (_) {}
-  }
+  Future<void> updateAutoDistanceUnit(bool value) => _persistSetting(
+        (s) => s.copyWith(autoDistanceUnit: value),
+        {'autoDistanceUnit': value},
+      );
 
-  Future<void> updateLanguage(String language, String flag) async {
-    _updateSettings(_settings.copyWith(
-      selectedLanguage: language,
-      selectedLanguageFlag: flag,
-    ));
-    try {
-      await _datasource.updateSettings({'selectedLanguage': language});
-    } catch (_) {}
-  }
+  Future<void> updateLanguage(String language, String flag) => _persistSetting(
+        (s) => s.copyWith(
+          selectedLanguage: language,
+          selectedLanguageFlag: flag,
+        ),
+        {'selectedLanguage': language},
+      );
 
   Future<List<Map<String, dynamic>>> getLanguages() async {
     try {
       return await _datasource.getLanguages();
-    } catch (_) {
+    } catch (e) {
+      logger.w('Failed to load languages: $e');
       return const <Map<String, dynamic>>[];
     }
   }
@@ -120,16 +118,14 @@ class SettingsRepository {
   }
 
   Future<void> clearSearchHistory() async {
-    // Handled locally or via user search history endpoint
+    await _datasource.clearSearchHistory();
   }
 
   Future<void> requestAccountDeletion() async {
-    try {
-      await _datasource.requestAccountDeletion(
-        reason: 'user_request',
-        confirmationText: 'DELETE',
-      );
-    } catch (_) {}
+    await _datasource.requestAccountDeletion(
+      reason: 'user_request',
+      confirmationText: 'DELETE',
+    );
   }
 
   void dispose() {

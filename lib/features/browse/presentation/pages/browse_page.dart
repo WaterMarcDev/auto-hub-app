@@ -17,7 +17,14 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class BrowsePage extends StatefulWidget {
-  const BrowsePage({super.key});
+  const BrowsePage({
+    this.initialMake,
+    this.initialVin,
+    super.key,
+  });
+
+  final String? initialMake;
+  final String? initialVin;
 
   @override
   State<BrowsePage> createState() => _BrowsePageState();
@@ -59,6 +66,13 @@ class _BrowsePageState extends State<BrowsePage> {
   void initState() {
     super.initState();
     _repository = getIt<BrowseRepository>();
+    if (widget.initialMake != null && widget.initialMake!.trim().isNotEmpty) {
+      _selectedMakes = [widget.initialMake!.trim()];
+    }
+    if (widget.initialVin != null && widget.initialVin!.trim().isNotEmpty) {
+      _searchType = SearchType.vin;
+      _vinController.text = widget.initialVin!.trim();
+    }
     _scrollController.addListener(_onScroll);
     unawaited(_loadInitialCount());
     unawaited(_fetchParts());

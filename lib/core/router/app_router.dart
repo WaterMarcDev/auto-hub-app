@@ -50,7 +50,16 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/browse',
       name: 'browse',
-      builder: (context, state) => const BrowsePage(),
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is Map<String, String?>) {
+          return BrowsePage(
+            initialMake: extra['make'],
+            initialVin: extra['vin'],
+          );
+        }
+        return const BrowsePage();
+      },
     ),
     GoRoute(
       path: '/part-details/:id',

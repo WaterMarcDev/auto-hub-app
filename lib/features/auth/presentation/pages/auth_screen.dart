@@ -165,13 +165,15 @@ class _AuthScreenState extends State<AuthScreen> {
                       shadowColor: Colors.black.withValues(alpha: 0.3),
                       borderColor: Colors.white.withValues(alpha: 0.1),
                       onPressed: () {
-                        // Hooked to AuthBloc socialAuth
-                        _authBloc.add(
-                          const AuthSocialSubmitted(
-                            provider: 'google',
-                            idToken: 'mock_token',
-                          ),
-                        );
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Google sign-in is not configured yet. Please sign in with email and password.',
+                              ),
+                            ),
+                          );
                       },
                     ),
                     SizedBox(height: 12.h),
@@ -184,13 +186,15 @@ class _AuthScreenState extends State<AuthScreen> {
                       textColor: Colors.white,
                       shadowColor: const Color(0xFF1877F2).withValues(alpha: 0.35),
                       onPressed: () {
-                        // Hooked to AuthBloc socialAuth
-                        _authBloc.add(
-                          const AuthSocialSubmitted(
-                            provider: 'facebook',
-                            idToken: 'mock_token',
-                          ),
-                        );
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Facebook sign-in is not configured yet. Please sign in with email and password.',
+                              ),
+                            ),
+                          );
                       },
                     ),
                     SizedBox(height: 24.h),

@@ -4,6 +4,30 @@ import 'package:dio/dio.dart';
 /// Interceptor that normalizes HTTP errors into domain-specific [ServerException] types.
 class ErrorInterceptor extends Interceptor {
   @override
+  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    final contentType = response.headers.value('content-type') ?? '';
+    final expectsJson = response.requestOptions.responseType == ResponseType.json;
+    if (expectsJson &&
+        (contentType.contains('text/html') || response.data is String)) {
+      const message =
+          'Server returned HTML instead of JSON. Verify BASE_URL points to the API server.';
+      return handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          error: ServerException(
+            message: message,
+            statusCode: response.statusCode,
+          ),
+          message: message,
+        ),
+      );
+    }
+    handler.next(response);
+  }
+
+  @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final response = err.response;
 

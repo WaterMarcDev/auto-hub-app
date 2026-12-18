@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_hub_app/core/theme/app_colors.dart';
 import 'package:auto_hub_app/core/theme/app_text_styles.dart';
 import 'package:auto_hub_app/features/settings/data/repositories/settings_repository.dart';
@@ -25,6 +27,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _repository = SettingsRepository();
+    unawaited(_repository.fetchSettings());
   }
 
   Future<void> _clearCache(double currentCache) async {
@@ -49,13 +52,25 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _clearSearchHistory() async {
-    await _repository.clearSearchHistory();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Search history cleared!')),
-        );
+    try {
+      await _repository.clearSearchHistory();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Search history cleared!')),
+          );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Failed to clear search history. Please try again.'),
+            ),
+          );
+      }
     }
   }
 
@@ -83,16 +98,30 @@ class _SettingsPageState extends State<SettingsPage> {
       isScrollControlled: true,
       builder: (context) => DeleteAccountBottomSheet(
         onDeleteConfirmed: () async {
-          await _repository.requestAccountDeletion();
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(
-                  content: Text('Account deletion request submitted.'),
-                  backgroundColor: AppColors.error,
-                ),
-              );
+          try {
+            await _repository.requestAccountDeletion();
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text('Account deletion request submitted.'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+            }
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Failed to submit deletion request. Please try again.',
+                    ),
+                  ),
+                );
+            }
           }
         },
       ),

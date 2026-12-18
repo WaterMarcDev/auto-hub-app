@@ -8,6 +8,7 @@ abstract interface class SettingsRemoteDatasource {
   Future<AppSettings> getSettings();
   Future<AppSettings> updateSettings(Map<String, dynamic> changedKeys);
   Future<List<Map<String, dynamic>>> getLanguages();
+  Future<void> clearSearchHistory();
   Future<void> requestAccountDeletion({required String reason, required String confirmationText});
 }
 
@@ -77,6 +78,19 @@ class SettingsRemoteDatasourceImpl implements SettingsRemoteDatasource {
       if (e.error is ServerException) throw e.error!;
       throw ServerException(
         message: e.message ?? 'Failed to load languages.',
+        statusCode: e.response?.statusCode,
+      );
+    }
+  }
+
+  @override
+  Future<void> clearSearchHistory() async {
+    try {
+      await _dio.delete<Map<String, dynamic>>(ApiEndpoints.userSearchHistory);
+    } on DioException catch (e) {
+      if (e.error is ServerException) throw e.error!;
+      throw ServerException(
+        message: e.message ?? 'Failed to clear search history.',
         statusCode: e.response?.statusCode,
       );
     }
