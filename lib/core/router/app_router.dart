@@ -2,10 +2,11 @@ import 'package:auto_hub_app/core/shell/main_shell.dart';
 import 'package:auto_hub_app/features/account_details/presentation/pages/account_details_page.dart';
 import 'package:auto_hub_app/features/account_details/presentation/pages/edit_account_details_page.dart';
 import 'package:auto_hub_app/features/auth/presentation/pages/auth_screen.dart';
+import 'package:auto_hub_app/features/browse/presentation/pages/browse_page.dart';
 import 'package:auto_hub_app/features/contact_support/presentation/pages/contact_support_page.dart';
 import 'package:auto_hub_app/features/help_center/presentation/pages/help_center_page.dart';
 import 'package:auto_hub_app/features/messages/presentation/pages/chat_page.dart';
-import 'package:auto_hub_app/features/messages/presentation/pages/live_chats_page.dart' ;
+import 'package:auto_hub_app/features/messages/presentation/pages/live_chats_page.dart';
 import 'package:auto_hub_app/features/my_order/presentation/pages/my_orders.dart';
 import 'package:auto_hub_app/features/my_order/presentation/pages/order_details_page.dart';
 import 'package:auto_hub_app/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -19,7 +20,11 @@ import 'package:auto_hub_app/features/splash/presentation/pages/splash_page.dart
 import 'package:auto_hub_app/features/vin/domain/entities/vin_decode_result.dart';
 import 'package:auto_hub_app/features/vin/presentation/pages/vin_result_page.dart';
 import 'package:auto_hub_app/features/your_addresses/presentation/pages/your_addresses_page.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+final GlobalKey<NavigatorState> rootNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'root');
 
 /// Application router configuration using GoRouter.
 ///
@@ -27,8 +32,9 @@ import 'package:go_router/go_router.dart';
 /// routes via this configuration. Auth guards and redirects will
 /// be added here as features are built.
 final GoRouter appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
-  debugLogDiagnostics: true,
+  debugLogDiagnostics: false,
   routes: [
     GoRoute(
       path: '/splash',
@@ -40,10 +46,27 @@ final GoRouter appRouter = GoRouter(
       name: 'home',
       builder: (context, state) => const MainShell(),
     ),
+    // browse feature
     GoRoute(
-      path: '/part-details',
+      path: '/browse',
+      name: 'browse',
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is Map<String, String?>) {
+          return BrowsePage(
+            initialMake: extra['make'],
+            initialVin: extra['vin'],
+          );
+        }
+        return const BrowsePage();
+      },
+    ),
+    GoRoute(
+      path: '/part-details/:id',
       name: 'part-details',
-      builder: (context, state) => const PartDetailsPage(),
+      builder: (context, state) => PartDetailsPage(
+        partId: state.pathParameters['id'] ?? '',
+      ),
     ),
     GoRoute(
       path: '/onboarding',
@@ -95,7 +118,7 @@ final GoRouter appRouter = GoRouter(
         return ChatPage(chatRoomId: chatRoomId);
       },
     ),
-    
+
     // contact_support feature
     GoRoute(
       path: '/contact-support',
@@ -108,8 +131,9 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final chatRoomId = state.pathParameters['chatRoomId'] ?? '1';
         return ChatPage(chatRoomId: chatRoomId);
-      },),
-      GoRoute(
+      },
+    ),
+    GoRoute(
       path: '/contact-support-chat',
       name: 'contact-support-chat',
       builder: (context, state) => const LiveChatPage(),
@@ -133,13 +157,14 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings',
       name: 'settings',
-      builder: (context, state) => const SettingsPage(),),
-
-     GoRoute(
+      builder: (context, state) => const SettingsPage(),
+    ),
+    GoRoute(
       path: '/payment-methods',
       name: 'payment-methods',
-      builder: (context, state) => const PaymentMethodPage(),),
-      GoRoute(
+      builder: (context, state) => const PaymentMethodPage(),
+    ),
+    GoRoute(
       path: '/my-request-junk',
       name: 'my-request-junk',
       builder: (context, state) => const MyRequestJunk(),

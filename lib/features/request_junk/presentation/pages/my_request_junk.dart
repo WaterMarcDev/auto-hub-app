@@ -1,11 +1,13 @@
 import 'package:auto_hub_app/core/constants/app_icons.dart';
 import 'package:auto_hub_app/core/theme/app_colors.dart';
 import 'package:auto_hub_app/core/theme/app_text_styles.dart';
+import 'package:auto_hub_app/features/request_junk/domain/repositories/junk_repository.dart';
 import 'package:auto_hub_app/features/request_junk/models/junk_models.dart';
 import 'package:auto_hub_app/features/request_junk/widgets/empty_requests_state.dart';
 import 'package:auto_hub_app/features/request_junk/widgets/filter_tabs.dart';
 import 'package:auto_hub_app/features/request_junk/widgets/request_item_card.dart';
 import 'package:auto_hub_app/features/request_junk/widgets/start_new_request_button.dart';
+import 'package:auto_hub_app/injection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -21,46 +23,47 @@ class MyRequestJunk extends StatefulWidget {
 
 class _MyRequestJunkState extends State<MyRequestJunk> {
   String _selectedTab = 'All';
+  List<JunkRequest> _allRequests = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
-  final List<JunkRequest> _allRequests = const [
-    JunkRequest(
-      id: 'JNK-0412',
-      status: JunkRequestStatus.pickupScheduled,
-      vehicleTitle: '2009 Honda Accord – Silver',
-      date: 'Mar 29, 2026',
-      vin: '1HGCP26889A039821',
-      condition: 'Non-running, minor body damage',
-      notes: 'Keys available. Located in driveway.',
-      salvageYardName: 'Houston Auto Salvage',
-      salvageYardPhone: '+1 (713) 555-0182',
-      offerAmount: 420,
-      pickupDateTime: 'Apr 3, 2026 · 9:00 AM - 12:00 PM',
-      towCompany: 'Houston Auto Salvage',
-    ),
-    JunkRequest(
-      id: 'JNK-0401',
-      status: JunkRequestStatus.offerPending,
-      vehicleTitle: '2012 Nissan Altima – Black',
-      date: 'Mar 31, 2026',
-      vin: '1N4AL2AP5CC174829',
-      condition: 'Running, 180K miles, transmission issues',
-      notes: 'Title in hand. Parked on street.',
-      salvageYardName: 'TX Auto Recyclers',
-      salvageYardPhone: '+1 (713) 555-0344',
-    ),
-    JunkRequest(
-      id: 'JNK-0389',
-      status: JunkRequestStatus.completed,
-      vehicleTitle: '2005 Toyota Camry – White',
-      date: 'Feb 14, 2026',
-      vin: '4T1BE30K85U638271',
-      condition: 'Non-running, engine seized',
-      notes: 'Picked up from parking lot.',
-      salvageYardName: 'Gulf Coast Salvage',
-      salvageYardPhone: '+1 (713) 555-0991',
-      offerAmount: 350,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadRequests();
+  }
+
+  Future<void> _loadRequests() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final repo = getIt<JunkRepository>();
+      final result = await repo.getJunkRequests();
+      if (mounted) {
+        result.fold(
+          (failure) => setState(() {
+            _allRequests = [];
+            _isLoading = false;
+            _errorMessage = 'Failed to load requests. Please try again.';
+          }),
+          (requests) => setState(() {
+            _allRequests = requests;
+            _isLoading = false;
+          }),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Failed to load requests. Please try again.';
+        });
+      }
+    }
+  }
+     
 
   List<JunkRequest> get _filteredRequests {
     if (_selectedTab == 'All') {
@@ -110,7 +113,73 @@ class _MyRequestJunkState extends State<MyRequestJunk> {
             Expanded(
               child: Stack(
                 children: [
-                  if (requests.isEmpty)
+                  if (_isLoading)
+                    const Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.onboardingCyan,
+                        ),
+                      ),
+                    )
+                  else if (_errorMessage != null)
+                    Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 80.w,
+                            height: 80.h,
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.error.withValues(alpha: 0.3),
+                                width: 0.8,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.error_outline_rounded,
+                              size: 32.sp,
+                              color: AppColors.error,
+                            ),
+                          ),
+                          SizedBox(height: 18.h),
+                          Text(
+                            'Something went wrong',
+                            style: AppTextStyles.headlineSmall.copyWith(
+                              color: AppColors.onboardingTextPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16.sp,
+                            ),
+                          ),
+                          SizedBox(height: 8.h),
+                          Text(
+                            _errorMessage ?? 'Failed to load requests. Please try again.',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.onboardingTextSecondary,
+                              fontSize: 13.sp,
+                              height: 1.4,
+                            ),
+                          ),
+                          SizedBox(height: 20.h),
+                          ElevatedButton(
+                            onPressed: _loadRequests,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.onboardingCyan,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                              padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
+                            ),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (requests.isEmpty)
                     const EmptyRequestsState()
                   else
                     _buildRequestsList(requests),

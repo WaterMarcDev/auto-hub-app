@@ -65,7 +65,7 @@ abstract final class AppColors {
   static const Color error = Color(0xFFEF4444);
 
   /// Info — blue.
-  static const Color info = Color(0xFF3B82F6);
+  static const Color info = Color(0xFF0A84FF);
 
   // ── Border & Divider ──────────────────────────────────────────────────
 
@@ -112,5 +112,8 @@ abstract final class AppColors {
 
   /// Onboarding/dark mode error surface (for destructive actions).
   static const Color onboardingErrorSurface = Color(0xFF1C1A1E);
+
+  /// Primary cyan accent color.
+  static const Color accentCyan = Color(0xFF0DA0CE);
 }
 

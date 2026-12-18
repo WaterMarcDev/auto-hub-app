@@ -25,65 +25,60 @@ class _ChatPageState extends State<ChatPage> {
   late final MessagesRepository _repository;
   LiveChatConversation? _roomInfo;
   List<ChatMessage> _messages = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     _repository = MessagesRepository();
     _loadMessages();
+    _repository.markRoomAsRead(widget.chatRoomId);
   }
 
-  void _loadMessages() {
+  Future<void> _loadMessages() async {
     setState(() {
-      _roomInfo = _repository.getConversationById(widget.chatRoomId);
-      _messages = _repository.getMessages(widget.chatRoomId);
+      _isLoading = true;
+      _errorMessage = null;
     });
+    try {
+      final room = await _repository.fetchConversationById(widget.chatRoomId);
+      final msgs = await _repository.fetchMessages(widget.chatRoomId);
+      if (mounted) {
+        setState(() {
+          _roomInfo = room ?? _repository.getConversationById(widget.chatRoomId);
+          _messages = msgs;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Failed to load messages. Please try again.';
+        });
+      }
+    }
   }
 
-  void _sendMessage(String text) {
+  Future<void> _sendMessage(String text) async {
     final newMsg = ChatMessage(
       text: text,
       time: _formatCurrentTime(),
       isSender: true,
       isSent: false,
     );
-    _repository.sendMessage(widget.chatRoomId, newMsg);
-    _loadMessages();
-
-    // Simulate reactive reply after 1.5 seconds
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (!mounted) return;
-
-      setState(() {
-        // Find message to mark sent
-        final msgs = _repository.getMessages(widget.chatRoomId);
-        final lastIdx = msgs.indexWhere((m) => m.isSender && !m.isSent);
-        if (lastIdx != -1) {
-          _repository.updateMessage(
-            widget.chatRoomId,
-            lastIdx,
-            ChatMessage(
-              text: msgs[lastIdx].text,
-              time: msgs[lastIdx].time,
-              isSender: true,
-            ),
-          );
-        }
-
-        // Auto reply with time evaluated AFTER mounted check
-        _repository.sendMessage(
-          widget.chatRoomId,
-          ChatMessage(
-            text:
-                'Thanks for your message! An agent will look into this and reply soon.',
-            time: _formatCurrentTime(),
-            isSender: false,
-          ),
-        );
-
-        _loadMessages();
-      });
+    setState(() {
+      _messages.insert(0, newMsg);
     });
+
+    await _repository.sendMessage(widget.chatRoomId, newMsg);
+    final updatedMsgs = await _repository.fetchMessages(widget.chatRoomId);
+    if (mounted) {
+      setState(() {
+        _messages = updatedMsgs;
+      });
+    }
   }
 
   String _formatCurrentTime() {
@@ -144,19 +139,101 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_roomInfo == null) {
+    if (_isLoading && _roomInfo == null) {
       return const Scaffold(
         backgroundColor: AppColors.onboardingBackground,
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(
+              AppColors.onboardingCyan,
+            ),
+          ),
+        ),
       );
     }
+
+    if (_errorMessage != null) {
+      return Scaffold(
+        backgroundColor: AppColors.onboardingBackground,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 80.w,
+                  height: 80.h,
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.3),
+                      width: 0.8,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 32.sp,
+                    color: AppColors.error,
+                  ),
+                ),
+                SizedBox(height: 18.h),
+                Text(
+                  'Something went wrong',
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: AppColors.onboardingTextPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16.sp,
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  _errorMessage ?? 'Failed to load messages. Please try again.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.onboardingTextSecondary,
+                    fontSize: 13.sp,
+                    height: 1.4,
+                  ),
+                ),
+                SizedBox(height: 20.h),
+                ElevatedButton(
+                  onPressed: _loadMessages,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.onboardingCyan,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
+                  ),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final roomInfo = _roomInfo ??
+        LiveChatConversation(
+          name: 'Chat Support',
+          lastMessage: '',
+          time: '',
+          initials: 'CS',
+          avatarColor: const Color(0xFF0DA0CE),
+          chatRoomId: widget.chatRoomId,
+          isOnline: true,
+        );
 
     return Scaffold(
       backgroundColor: AppColors.onboardingBackground,
       body: SafeArea(
         child: Column(
           children: [
-            _buildAppBar(context, _roomInfo!),
+            _buildAppBar(context, roomInfo),
             Expanded(
               child: _messages.isEmpty
                   ? _buildEmptyState()

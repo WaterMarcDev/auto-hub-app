@@ -1,3 +1,4 @@
+import 'package:auto_hub_app/core/widgets/app_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -8,6 +9,7 @@ enum PartBadgeType { featured, hotDeal, certified, none }
 enum PartCondition { excellent, good }
 
 class PartItemData {
+  final String id;
   final String imagePath;
   final String title;
   final String subtitle;
@@ -20,6 +22,7 @@ class PartItemData {
   final PartCondition condition;
 
   const PartItemData({
+    required this.id,
     required this.imagePath,
     required this.title,
     required this.subtitle,
@@ -37,59 +40,24 @@ class PartItemData {
 class HomePartCardHorizontal extends StatelessWidget {
   final PartItemData item;
   final double width;
+  final VoidCallback? onTap;
+  final VoidCallback? onFavoriteTap;
 
   const HomePartCardHorizontal({
     super.key,
     required this.item,
     this.width = 284,
+    this.onTap,
+    this.onFavoriteTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width.w,
-      height: 248.h,
-      decoration: BoxDecoration(
-        color: const Color(0xFF161B22),
-        borderRadius: BorderRadius.circular(24.r),
-        border: Border.all(
-          color: const Color(0x12FFFFFF),
-          width: 0.8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 24,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Column(
-        children: [
-          // Image section
-          _PartImageSection(item: item, height: 150),
-          // Info section
-          Expanded(
-            child: _PartInfoSection(item: item),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Vertical card used in "Recent Listings" vertical list.
-class HomePartCardVertical extends StatelessWidget {
-  final PartItemData item;
-
-  const HomePartCardVertical({super.key, required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20.w),
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
+        width: width.w,
+        height: 248.h,
         decoration: BoxDecoration(
           color: const Color(0xFF161B22),
           borderRadius: BorderRadius.circular(24.r),
@@ -108,11 +76,71 @@ class HomePartCardVertical extends StatelessWidget {
         clipBehavior: Clip.hardEdge,
         child: Column(
           children: [
-            // Image section (taller for vertical cards)
-            _PartImageSection(item: item, height: 195),
+            // Image section
+            _PartImageSection(
+              item: item,
+              height: 150,
+              onFavoriteTap: onFavoriteTap,
+            ),
             // Info section
-            _PartInfoSection(item: item),
+            Expanded(
+              child: _PartInfoSection(item: item),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Vertical card used in "Recent Listings" vertical list.
+class HomePartCardVertical extends StatelessWidget {
+  final PartItemData item;
+  final VoidCallback? onTap;
+  final VoidCallback? onFavoriteTap;
+
+  const HomePartCardVertical({
+    super.key,
+    required this.item,
+    this.onTap,
+    this.onFavoriteTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20.w),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF161B22),
+            borderRadius: BorderRadius.circular(24.r),
+            border: Border.all(
+              color: const Color(0x12FFFFFF),
+              width: 0.8,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 24,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.hardEdge,
+          child: Column(
+            children: [
+              // Image section (taller for vertical cards)
+              _PartImageSection(
+                item: item,
+                height: 195,
+                onFavoriteTap: onFavoriteTap,
+              ),
+              // Info section
+              _PartInfoSection(item: item),
+            ],
+          ),
         ),
       ),
     );
@@ -122,8 +150,13 @@ class HomePartCardVertical extends StatelessWidget {
 class _PartImageSection extends StatelessWidget {
   final PartItemData item;
   final double height;
+  final VoidCallback? onFavoriteTap;
 
-  const _PartImageSection({required this.item, required this.height});
+  const _PartImageSection({
+    required this.item,
+    required this.height,
+    this.onFavoriteTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -134,8 +167,8 @@ class _PartImageSection extends StatelessWidget {
         children: [
           // Image
           Positioned.fill(
-            child: Image.asset(
-              item.imagePath,
+            child: AppImage(
+              imagePath: item.imagePath,
               fit: BoxFit.cover,
             ),
           ),
@@ -167,29 +200,36 @@ class _PartImageSection extends StatelessWidget {
           Positioned(
             top: 12,
             right: 12,
-            child: Container(
-              width: 36.w,
-              height: 36.h,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0D1117).withValues(alpha: 0.7),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+            child: Semantics(
+              button: true,
+              label: 'Save to favorites',
+              child: GestureDetector(
+                onTap: onFavoriteTap,
+                child: Container(
+                  width: 36.w,
+                  height: 36.h,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D1117).withValues(alpha: 0.7),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.4),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: SvgPicture.asset(
-                'assets/icons/ic_heart.svg',
-                width: 14.w,
-                height: 14.h,
+                  alignment: Alignment.center,
+                  child: SvgPicture.asset(
+                    'assets/icons/ic_heart.svg',
+                    width: 14.w,
+                    height: 14.h,
+                  ),
+                ),
               ),
             ),
           ),
@@ -380,12 +420,16 @@ class _PartInfoSection extends StatelessWidget {
                           height: 10.h,
                         ),
                         SizedBox(width: 4.w),
-                        Text(
-                          item.subtitle,
-                          style: GoogleFonts.inter(
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w400,
-                            color: const Color(0xFF8B929A),
+                        Expanded(
+                          child: Text(
+                            item.subtitle,
+                            style: GoogleFonts.inter(
+                              fontSize: 11.sp,
+                              fontWeight: FontWeight.w400,
+                              color: const Color(0xFF8B929A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],

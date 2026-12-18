@@ -1,7 +1,6 @@
 import 'package:auto_hub_app/core/constants/app_icons.dart';
 import 'package:auto_hub_app/core/theme/app_colors.dart';
 import 'package:auto_hub_app/core/theme/app_text_styles.dart';
-import 'package:auto_hub_app/features/contact_support/data/repositories/mock_chat_repository.dart';
 import 'package:auto_hub_app/features/contact_support/domain/entities/chat_message.dart';
 import 'package:auto_hub_app/features/contact_support/domain/entities/chat_room_info.dart';
 import 'package:auto_hub_app/features/contact_support/domain/repositories/chat_repository.dart';
@@ -12,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+import 'package:auto_hub_app/injection.dart';
 
 class LiveChatPage extends StatefulWidget {
   const LiveChatPage({
@@ -26,7 +27,7 @@ class LiveChatPage extends StatefulWidget {
 }
 
 class _LiveChatPageState extends State<LiveChatPage> {
-  final ChatRepository _chatRepository = MockChatRepository();
+  late final ChatRepository _chatRepository;
   List<ChatMessage> _messages = [];
   ChatRoomInfo? _roomInfo;
   bool _isLoading = true;
@@ -34,21 +35,38 @@ class _LiveChatPageState extends State<LiveChatPage> {
   @override
   void initState() {
     super.initState();
+    _chatRepository = getIt<ChatRepository>();
     _loadData();
   }
 
   Future<void> _loadData() async {
-    final roomInfo = await _chatRepository.getRoomInfo(widget.chatRoomId);
-    final messages = await _chatRepository.getMessages(widget.chatRoomId);
-    if (mounted) {
-      setState(() {
-        _roomInfo = roomInfo;
-        _messages = messages;
-        _isLoading = false;
-      });
+    try {
+      final roomInfo = await _chatRepository.getRoomInfo(widget.chatRoomId);
+      final messages = await _chatRepository.getMessages(widget.chatRoomId);
+      if (mounted) {
+        setState(() {
+          _roomInfo = roomInfo;
+          _messages = messages;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Failed to load chat. Please try again.'),
+            ),
+          );
+      }
     }
   }
-  void _sendMessage(String text) async {
+
+  Future<void> _sendMessage(String text) async {
     final newMessage = ChatMessage(
       text: text,
       time: _formatCurrentTime(),
@@ -59,35 +77,27 @@ class _LiveChatPageState extends State<LiveChatPage> {
       _messages.insert(0, newMessage);
     });
 
-    await _chatRepository.sendMessage(widget.chatRoomId, newMessage);
-
-    // Simulate reactive reply after 1.5 seconds
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (!mounted) return;
-      setState(() {
-        // Mark previous message as sent/delivered (double checks)
-        final lastIdx = _messages.indexWhere((m) => m.isSender && !m.isSent);
-        if (lastIdx != -1) {
-          _messages[lastIdx] = ChatMessage(
-            text: _messages[lastIdx].text,
-            time: _messages[lastIdx].time,
-            isSender: true,
-            isSent: true,
+    try {
+      await _chatRepository.sendMessage(widget.chatRoomId, newMessage);
+      final updatedMessages = await _chatRepository.getMessages(
+        widget.chatRoomId,
+      );
+      if (mounted) {
+        setState(() {
+          _messages = updatedMessages;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Failed to send message. Please try again.'),
+            ),
           );
-        }
-
-        // Add auto reply
-        _messages.insert(
-          0,
-          ChatMessage(
-            text:
-                'Thanks for your message! An agent will look into this and reply soon.',
-            time: _formatCurrentTime(),
-            isSender: false,
-          ),
-        );
-      });
-    });
+      }
+    }
   }
 
   String _formatCurrentTime() {

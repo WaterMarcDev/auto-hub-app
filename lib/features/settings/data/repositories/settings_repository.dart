@@ -1,18 +1,24 @@
 import 'dart:async';
 
+import 'package:auto_hub_app/features/settings/data/datasources/settings_remote_datasource.dart';
 import 'package:auto_hub_app/features/settings/domain/models/app_settings.dart';
+import 'package:auto_hub_app/injection.dart';
+import 'package:auto_hub_app/main.dart';
+import 'package:injectable/injectable.dart';
 
+@lazySingleton
 class SettingsRepository {
-  factory SettingsRepository() => _instance;
-  SettingsRepository._internal();
-  // Singleton pattern for the mock repository
-  static final SettingsRepository _instance = SettingsRepository._internal();
+  @factoryMethod
+  SettingsRepository.withDatasource(this._datasource);
+
+  factory SettingsRepository() => getIt<SettingsRepository>();
+  static SettingsRepository get instance => getIt<SettingsRepository>();
+
+  final SettingsRemoteDatasource _datasource;
 
   AppSettings _settings = const AppSettings();
 
-  // Stream controller to broadcast settings changes
   final _settingsController = StreamController<AppSettings>.broadcast();
-  
   Stream<AppSettings> get settingsStream => _settingsController.stream;
   AppSettings get currentSettings => _settings;
 
@@ -21,73 +27,105 @@ class SettingsRepository {
     _settingsController.add(_settings);
   }
 
-  Future<void> updatePushNotifications(bool value) async {
-    // Simulate async operation
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(pushNotifications: value));
+  Future<void> _persistSetting(
+    AppSettings Function(AppSettings current) updater,
+    Map<String, dynamic> payload,
+  ) async {
+    final previous = _settings;
+    _updateSettings(updater(previous));
+    try {
+      await _datasource.updateSettings(payload);
+    } catch (e) {
+      _updateSettings(previous);
+      logger.w('Failed to update settings ($payload): $e');
+    }
   }
 
-  Future<void> updateEmailNotifications(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(emailNotifications: value));
+  Future<void> fetchSettings() async {
+    try {
+      final remote = await _datasource.getSettings();
+      _updateSettings(remote);
+    } catch (e) {
+      logger.w('Failed to fetch settings: $e');
+    }
   }
 
-  Future<void> updatePriceDropAlerts(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(priceDropAlerts: value));
-  }
+  Future<void> updatePushNotifications(bool value) => _persistSetting(
+        (s) => s.copyWith(pushNotifications: value),
+        {'pushNotifications': value},
+      );
 
-  Future<void> updateOrderUpdates(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(orderUpdates: value));
-  }
+  Future<void> updateEmailNotifications(bool value) => _persistSetting(
+        (s) => s.copyWith(emailNotifications: value),
+        {'emailNotifications': value},
+      );
 
-  Future<void> updateChatMessages(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(chatMessages: value));
-  }
+  Future<void> updatePriceDropAlerts(bool value) => _persistSetting(
+        (s) => s.copyWith(priceDropAlerts: value),
+        {'priceDropAlerts': value},
+      );
 
-  Future<void> updateNotificationSounds(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(notificationSounds: value));
-  }
+  Future<void> updateOrderUpdates(bool value) => _persistSetting(
+        (s) => s.copyWith(orderUpdates: value),
+        {'orderUpdates': value},
+      );
 
-  Future<void> updateVibration(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(vibration: value));
-  }
+  Future<void> updateChatMessages(bool value) => _persistSetting(
+        (s) => s.copyWith(chatMessages: value),
+        {'chatMessages': value},
+      );
 
-  Future<void> updateDarkMode(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(darkMode: value));
-  }
+  Future<void> updateNotificationSounds(bool value) => _persistSetting(
+        (s) => s.copyWith(notificationSounds: value),
+        {'notificationSounds': value},
+      );
 
-  Future<void> updateAutoDistanceUnit(bool value) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(autoDistanceUnit: value));
-  }
+  Future<void> updateVibration(bool value) => _persistSetting(
+        (s) => s.copyWith(vibration: value),
+        {'vibration': value},
+      );
 
-  Future<void> updateLanguage(String language, String flag) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _updateSettings(_settings.copyWith(
-      selectedLanguage: language,
-      selectedLanguageFlag: flag,
-    ));
+  Future<void> updateDarkMode(bool value) => _persistSetting(
+        (s) => s.copyWith(darkMode: value),
+        {'darkMode': value},
+      );
+
+  Future<void> updateAutoDistanceUnit(bool value) => _persistSetting(
+        (s) => s.copyWith(autoDistanceUnit: value),
+        {'autoDistanceUnit': value},
+      );
+
+  Future<void> updateLanguage(String language, String flag) => _persistSetting(
+        (s) => s.copyWith(
+          selectedLanguage: language,
+          selectedLanguageFlag: flag,
+        ),
+        {'selectedLanguage': language},
+      );
+
+  Future<List<Map<String, dynamic>>> getLanguages() async {
+    try {
+      return await _datasource.getLanguages();
+    } catch (e) {
+      logger.w('Failed to load languages: $e');
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   Future<void> clearCache() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    _updateSettings(_settings.copyWith(cacheSizeMb: 0.0));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    _updateSettings(_settings.copyWith(cacheSizeMb: 0));
   }
 
   Future<void> clearSearchHistory() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    // Implementation would go here to clear search history
+    await _datasource.clearSearchHistory();
   }
 
   Future<void> requestAccountDeletion() async {
-    await Future.delayed(const Duration(seconds: 1));
-    // Implementation would go here for account deletion
+    await _datasource.requestAccountDeletion(
+      reason: 'user_request',
+      confirmationText: 'DELETE',
+    );
   }
 
   void dispose() {

@@ -491,7 +491,13 @@ class _CtaButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        // TODO: navigate to parts search filtered by this vehicle
+        context.push(
+          '/browse',
+          extra: <String, String?>{
+            'make': result.make.isNotEmpty ? result.make : null,
+            'vin': result.vin.isNotEmpty ? result.vin : null,
+          },
+        );
       },
       child: Container(
         width: double.infinity,
